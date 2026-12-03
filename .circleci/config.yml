@@ -4,15 +4,15 @@ orbs:
 jobs:
     build-test-monitor:
         docker:
-            - image: cimg/node:22.23
+            - image: cimg/node:24.22
         steps:
             - checkout
-            - run: npm install semantic-release@24.2.9 @semantic-release/exec@7.1.0 @yao-pkg/pkg@6.23.0 --save-dev --legacy-peer-deps
+            - run: npm install semantic-release@25.0.9 @semantic-release/exec@7.1.0 @yao-pkg/pkg@6.23.0 --save-dev --legacy-peer-deps
             - run: npm install
             - run: npm test
             - snyk/scan:
                 fail-on-issues: true
-                severity-threshold: critical
+                severity-threshold: high
                 monitor-on-build: true
                 token-variable: SNYK_TOKEN
             - run:
@@ -28,23 +28,23 @@ jobs:
                 name: Publish to npm with OIDC
                 command: |
                     export NPM_ID_TOKEN=$(circleci run oidc get --claims '{"aud": "npm:registry.npmjs.org"}')
-                    npx semantic-release@24.2.9
+                    npx semantic-release@25.0.9
     build-test:
         docker:
-            - image: cimg/node:22.23
+            - image: cimg/node:24.22
         steps:
             - checkout
             - run: npm install
             - run: npm test
             - snyk/scan:
                 fail-on-issues: true
-                severity-threshold: critical
+                severity-threshold: high
                 monitor-on-build: false
                 token-variable: SNYK_TOKEN
             - run: npx tsc
     build-test-from-fork:
         docker:
-            - image: cimg/node:22.23
+            - image: cimg/node:24.22
         steps:
             - checkout
             - run: npm install
