@@ -16,28 +16,34 @@ export type AggregatedIssuesWithVulnPaths = IssuesWithVulnsPaths &
     depGraph?: DepgraphGetResponseType;
   };
 
-const getVulnPathsForPkgVersionFromGraph = (
+export const getVulnPathsForPkgVersionFromGraph = (
   pkgName: string,
   version: string,
   depGraph: DepGraph,
 ): Array<Array<string>> => {
-  const pkg = {
-    name: pkgName,
-    version: version,
-  };
+  // The issue of an OS package `<source>/<binary>` affects all binaries of its source.
+  const source = ['deb', 'apk', 'rpm'].includes(depGraph.pkgManager.name)
+    ? pkgName.split('/')[0]
+    : undefined;
+  const pkgs = depGraph
+    .getPkgs()
+    .filter(
+      (depPkgInfo) =>
+        depPkgInfo.version == version &&
+        (source
+          ? depPkgInfo.name == source ||
+            depPkgInfo.name.startsWith(`${source}/`)
+          : depPkgInfo.name == pkgName),
+    );
 
   // Handle binaries vulns that aren't always in the depgraph (like base image stuff). Adding them as top level path.
-  if (
-    !depGraph
-      .getPkgs()
-      .map((depPkgInfo) => `${depPkgInfo.name}@${depPkgInfo.version}`)
-      .includes(`${pkgName}@${version}`)
-  ) {
+  if (pkgs.length == 0) {
     return [[`${pkgName}@${version}`]];
   } else {
-    const pkgVulnPaths = depGraph.pkgPathsToRoot(pkg) as Array<
-      Array<{ name: string; version?: string }>
-    >;
+    const pkgVulnPaths = pkgs.reduce(
+      (paths, pkg) => paths.concat(depGraph.pkgPathsToRoot(pkg)),
+      [] as Array<Array<{ name: string; version?: string }>>,
+    );
     return pkgVulnPaths.map((vulnPath) =>
       vulnPath
         .map((vulnPathPkg) => `${vulnPathPkg.name}@${vulnPathPkg.version}`)
